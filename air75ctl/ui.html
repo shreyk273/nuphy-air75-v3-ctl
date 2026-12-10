@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air75 V3 settings</title>
+<style>
+:root{--bg:#f4f4f1;--card:#fff;--ink:#1c1d1f;--mute:#6b6f76;--line:#dcdcd6;--acc:#0a7d5a;--key:#ebebe6;--warn:#b3401a}
+@media (prefers-color-scheme:dark){:root{--bg:#141516;--card:#1d1f21;--ink:#ececea;--mute:#9a9ea5;--line:#303335;--acc:#3ecf9b;--key:#2a2d30;--warn:#ff8a5c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,system-ui,sans-serif}
+header{display:flex;gap:16px;align-items:baseline;padding:18px 24px 6px}h1{font-size:20px;margin:0;letter-spacing:-.01em}
+#status{color:var(--mute)}main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:12px 24px 40px;max-width:1100px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+h2{font-size:15px;margin:0 0 2px}h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);margin:18px 0 8px}
+.sub{color:var(--mute);font-size:12.5px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row label{min-width:150px;color:var(--mute)}input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+input[type=number]{width:86px}input[type=color]{padding:0;width:36px;height:28px}input[type=range]{padding:0;width:150px}
+button{cursor:pointer}button.on,.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#kb{position:relative;margin:10px 0;overflow-x:auto}#kbin{position:relative}
+.key{position:absolute;background:var(--key);border:1px solid var(--line);border-radius:5px;font-size:9.5px;line-height:1.15;padding:3px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between}
+.key b{font-weight:600;font-size:10px;word-break:break-all}.key i{color:var(--mute);font-style:normal;font-size:8.5px}
+.key.sel{outline:2px solid var(--acc)}.key.diff b{color:var(--acc)}
+.err{color:var(--warn)}table{border-collapse:collapse;width:100%}td{padding:3px 6px 3px 0;vertical-align:middle}td:first-child{color:var(--mute);white-space:nowrap}
+#log{font:12px ui-monospace,monospace;color:var(--mute);white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:8px}
+</style></head><body>
+<header><h1>NuPhy Air75 V3</h1><span id="status">loading…</span><button onclick="load()">Refresh</button></header>
+<main>
+<section id="kbsec"><div class="sub" id="kbinfo"></div><div id="kbbody"></div></section>
+</main>
+<script>
+let S={},M={},mode='mac',layer='0',selKey=null;
+const $=s=>document.querySelector(s),h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k.startsWith('on'))e[k]=a[k];else if(k==='cls')e.className=a[k];else if(a[k]!==false&&a[k]!=null)e.setAttribute(k,a[k]===true?'':a[k])}c.flat().forEach(x=>e.append(x));return e};
+const log=t=>{const l=$('#log')||document.body.appendChild(h('div',{id:'log',style:'padding:0 24px 24px'}));l.textContent=t+'\n'+l.textContent};
+async function api(p,body){const r=await fetch(p,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+async function apply(patch){try{const r=await api('/api/apply',patch);log(r.changes.join('\n')||'no change');await load()}catch(e){log('ERROR '+e.message)}}
+const path=(p,v)=>{const o={};let c=o;const parts=p.split('.');parts.slice(0,-1).forEach(k=>c=c[k]={});c[parts.at(-1)]=v;return o};
+const num=(v,on,a={})=>h('input',{type:'number',value:v,...a,onchange:e=>on(+e.target.value)});
+const sel=(opts,v,on)=>{const s=h('select',{onchange:e=>on(e.target.value)},opts.map(o=>h('option',{value:o,selected:String(o)===String(v)},String(o))));return s};
+const chk=(v,on)=>h('input',{type:'checkbox',checked:!!v,onchange:e=>on(e.target.checked)});
+const rng=(v,min,max,on)=>h('input',{type:'range',min,max,value:v,onchange:e=>on(+e.target.value)});
+const col=(v,on)=>h('input',{type:'color',value:'#'+(v||'ffffff'),onchange:e=>on(e.target.value.slice(1))});
+const row=(l,...c)=>h('div',{cls:'row'},h('label',{},l),...c);
+
+function renderKb(){const k=S,b=$('#kbbody');b.innerHTML='';if(k.error){$('#kbinfo').textContent=k.error;$('#kbinfo').className='sub err';return}$('#kbinfo').className='sub';
+ $('#kbinfo').textContent=`firmware ${k.info.firmware} · switch is in ${k.info.active_mode} mode`;
+ const K=k[mode],A=(p,v)=>apply(path(mode+'.'+p,v)),U=44,L=K.layers[layer],base=K.layers['0'];
+ const tabs=h('div',{cls:'tabs'},['mac','win'].map(m=>h('button',{cls:m===mode?'on':'',onclick:()=>{mode=m;renderKb()}},m==='mac'?'Mac mode':'Win mode')),h('span',{style:'width:12px'}),Object.keys(K.layers).map(l=>h('button',{cls:l===layer?'on':'',onclick:()=>{layer=l;renderKb()}},l==='0'?'Base':'Fn layer '+l)));
+ const maxX=Math.max(...M.keys.map(q=>q.x))+1,minY=Math.min(...M.keys.map(q=>q.y));
+ const board=h('div',{id:'kbin',style:`width:${maxX*U+8}px;height:${(6.3-minY)*U}px`},M.keys.map(q=>h('div',{cls:'key'+(selKey===q.label?' sel':'')+(layer!=='0'&&L[q.label]!=='KC_TRANSPARENT'?' diff':''),style:`left:${q.x*U}px;top:${(q.y-minY)*U}px;width:${U-3}px;height:${U-3}px`,title:q.label+' → '+L[q.label],onclick:()=>{selKey=q.label;renderKb()}},h('b',{},(L[q.label]||'').replace(/^KC_/,'').replace('TRANSPARENT','▽')),h('i',{},q.label))));
+ b.append(tabs,h('div',{id:'kb'},board));
+ if(selKey)b.append(row('Key “'+selKey+'”',h('input',{list:'kcs',value:L[selKey],style:'width:220px',onchange:e=>A(`layers.${layer}.${selKey}`,e.target.value)}),h('button',{onclick:()=>A(`layers.${layer}.${selKey}`,'KC_TRANSPARENT')},'Transparent'),h('button',{onclick:()=>A(`layers.${layer}.${selKey}`,'KC_NO')},'Disable')),h('div',{cls:'sub'},'Any QMK-style name (KC_A, KC_F13, MO(1), MACRO(0), TD(0), LNK_BLE1, SIDE_MOD …) or a raw 0x code.'));
+ else b.append(h('div',{cls:'sub'},'Click a key to remap it on this layer.'));
+ b.append(h('datalist',{id:'kcs'},M.keycodes.map(c=>h('option',{value:c}))));
+ const bl=K.lighting.backlight,sd=K.lighting.side,sh=K.lighting.shape;
+ b.append(h('h3',{},'Backlight ('+mode+' mode)'),
+  row('Effect',sel(M.backlight.filter(x=>x!=='custom_legacy'),bl.effect,v=>A('lighting.backlight.effect',v)),'brightness',rng(bl.brightness,0,100,v=>A('lighting.backlight.brightness',v)),'speed',sel([0,1,2,3,4],bl.speed,v=>A('lighting.backlight.speed',+v))),
+  row('Colour',col(bl.color,v=>A('lighting.backlight',{color:v,rainbow:false})),'rainbow',chk(bl.rainbow,v=>A('lighting.backlight.rainbow',v)),'direction',sel([0,1],bl.direction,v=>A('lighting.backlight.direction',+v))),
+  row('Shape (effect “shape”)',sel(M.shapes,sh.shape,v=>A('lighting.shape.shape',v)),col(sh.color,v=>A('lighting.shape.color',v))),
+  row('Paint selected key',h('input',{type:'color',id:'pk',value:'#00ff88'}),h('button',{onclick:async()=>{const q=M.keys.find(x=>x.label===selKey);if(!q||q.led==null)return log('select a key first');try{if(bl.effect!=='per_key')await api('/api/apply',path(mode+'.lighting.backlight.effect','per_key'));await api('/api/led',{mode:mode==='mac'?0:1,colors:{[q.led]:$('#pk').value.slice(1)}});log('painted '+selKey);load()}catch(e){log('ERROR '+e.message)}}},'Paint'),h('button',{onclick:async()=>{try{if(bl.effect!=='per_key')await api('/api/apply',path(mode+'.lighting.backlight.effect','per_key'));const c={};M.keys.forEach(q=>{if(q.led!=null)c[q.led]=$('#pk').value.slice(1)});await api('/api/led',{mode:mode==='mac'?0:1,colors:c});log('painted all keys');load()}catch(e){log('ERROR '+e.message)}}},'Paint all')),
+  h('h3',{},'Side light'),
+  row('Effect',sel(M.side,sd.effect,v=>A('lighting.side.effect',v)),'brightness',rng(sd.brightness,0,100,v=>A('lighting.side.brightness',v)),'speed',sel([0,1,2,3,4],sd.speed,v=>A('lighting.side.speed',+v))),
+  row('Colour',col(sd.color,v=>A('lighting.side',{color:v,rainbow:false})),'rainbow',chk(sd.rainbow,v=>A('lighting.side.rainbow',v))),
+  h('h3',{},'Typing ('+mode+' mode)'),
+  row('Debounce',sel(M.debounce,K.settings.debounce,v=>A('settings.debounce',v))),
+  row('Disable Win/Cmd key',chk(K.settings.disable_win_key,v=>A('settings.disable_win_key',v))),
+  row('Disable Alt+F4',chk(K.settings.disable_alt_f4,v=>A('settings.disable_alt_f4',v))),
+  row('Disable Alt+Tab',chk(K.settings.disable_alt_tab,v=>A('settings.disable_alt_tab',v))),
+  row('Mode display name',h('input',{value:K.name,onchange:e=>A('name',e.target.value)})),
+  h('h3',{},'Sleep (both modes)'),
+  row('Auto sleep',chk(k.sleep.enabled,v=>apply({sleep:{enabled:v}}))),
+  row('Lights off after (min)',num(k.sleep.light_off_minutes,v=>apply({sleep:{light_off_minutes:v}}),{min:1,max:127})),
+  row('Deep sleep after (min)',num(k.sleep.deep_sleep_minutes,v=>apply({sleep:{deep_sleep_minutes:v}}),{min:1,max:127})),
+  h('h3',{},'Macros ('+mode+' mode, bind with MACRO(n))'),
+  h('table',{},Object.entries(K.macros).map(([i,st])=>h('tr',{},h('td',{},'MACRO('+i+')'),h('td',{},st.join(' '))))),
+  row('Slot',h('input',{id:'kmid',type:'number',value:0,min:0,max:31}),h('input',{id:'kmsteps',placeholder:'down:lgui tap:c up:lgui delay:50',style:'flex:1;min-width:180px'}),h('button',{onclick:()=>{const st=$('#kmsteps').value.trim().split(/\s+/).filter(Boolean);A('macros',{[$('#kmid').value]:st.length?st:null})}},'Save')));
+}
+async function load(){try{[S,M]=await Promise.all([api('/api/state'),M.keys?M:api('/api/meta')]);$('#status').textContent='updated '+new Date().toLocaleTimeString();renderKb()}catch(e){$('#status').textContent='error: '+e.message}}
+load();
+</script></body></html>

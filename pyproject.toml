@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "air75ctl"
+version = "0.1.0"
+description = "Configure a NuPhy Air75 V3 keyboard from the command line, without the vendor app"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+air75ctl = "air75ctl.cli:main"
+
+[tool.setuptools]
+packages = ["air75ctl"]
+
+[tool.setuptools.package-data]
+air75ctl = ["ui.html", "data/*.json"]
